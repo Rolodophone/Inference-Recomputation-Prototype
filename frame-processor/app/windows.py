@@ -162,7 +162,7 @@ class WindowReport:
 class ExchangeFinding:
     """A flow worker's verdict on a reassembled exchange. Picklable."""
 
-    kind: str  # unexpected-exchange | non-http-stream
+    kind: str  # unexpected-exchange | non-http-stream | tls-failure
     detail: str
     ts: float
     observed_on: str  # "<ip>:<port>" the exchange was addressed to

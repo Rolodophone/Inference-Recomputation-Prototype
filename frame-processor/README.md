@@ -148,6 +148,7 @@ that combination means capture loss, not a short inference.
 |---|---|---|
 | `FRAME_PROCESSOR_MODE` | `pcap` | `pcap` (replay a file) or `live` (AF_PACKET capture, Linux) |
 | `FRAME_PROCESSOR_PCAP_PATH` | — | pcap file to replay (pcap mode) |
+| `FRAME_PROCESSOR_KEYLOG_PATH` | unset | TLS key log (SSLKEYLOGFILE format), read once at startup. Unset, connections are parsed as plain HTTP; set, every connection must be TLS 1.3 and anything else is a `tls-failure` finding |
 | `FRAME_PROCESSOR_IFACE` | auto | capture interfaces (live mode), comma-separated; empty = default-route interface |
 | `FRAME_PROCESSOR_RING_BLOCK_SIZE` | `1048576` | bytes per packet-ring block |
 | `FRAME_PROCESSOR_RING_BLOCK_COUNT` | `128` | blocks per interface (128 MiB/interface with the defaults) |

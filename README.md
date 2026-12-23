@@ -1,5 +1,22 @@
 # Inference Recomputation Prototype
 
+> **About this fork.** This is an unofficial fork of
+> [Amodo Design's prototype](https://github.com/Amodo-Design/Inference-Recomputation-Prototype)
+> that lets the network tap (`frame-processor`) read **TLS 1.3-encrypted**
+> inference traffic. The backend exports its per-connection TLS secrets
+> (SSLKEYLOGFILE format), and the frame processor uses them to decrypt the
+> mirrored traffic before parsing it as HTTP. Anything it can't decrypt is
+> reported as a finding.
+>
+> To use it, set `FRAME_PROCESSOR_KEYLOG_PATH`
+> ([configuration](frame-processor/README.md)). The main additions are
+> [`tls_stream.py`](frame-processor/app/tls_stream.py) and
+> [`decrypt.py`](frame-processor/app/decrypt.py).
+>
+> It is a work in progress. It supports AES-GCM cipher suites only, without
+> 0-RTT or KeyUpdate, and the key log is read once at startup, so it works for
+> replaying captures but not yet for live traffic.
+
 A prototype stack for **asynchronous verification of LLM inference**. It taps
 inference traffic from a serving model (the *prover*), records every inference
 in a ledger, and later has an independent model instance (the *verifier*)

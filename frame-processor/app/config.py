@@ -156,6 +156,11 @@ def _parse_hostname_map(value: str | None) -> dict[str, str]:
 # --- Frame source ---
 FRAME_PROCESSOR_MODE = os.getenv("FRAME_PROCESSOR_MODE", "pcap").lower()  # pcap | live
 FRAME_PROCESSOR_PCAP_PATH = os.getenv("FRAME_PROCESSOR_PCAP_PATH") or None
+# TLS key log (SSLKEYLOGFILE format) exported by the backend. Unset = the link
+# carries plain HTTP. Set = every connection must be TLS 1.3 and is decrypted
+# with these secrets; plain HTTP then becomes a tls-failure finding. Read once,
+# when a SegmentProcessor is created.
+FRAME_PROCESSOR_KEYLOG_PATH = os.getenv("FRAME_PROCESSOR_KEYLOG_PATH") or None
 # Live capture interfaces, comma-separated; empty = auto-detect the
 # default-route interface.
 #

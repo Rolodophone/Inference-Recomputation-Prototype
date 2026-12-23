@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import signal
 import sys
+from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
 from app import config
@@ -22,10 +23,12 @@ from app.capture import (
     pcap_frames,
     ports_allowed,
 )
+from app.decrypt import KeyLog
 from app.emitter import EmitterPool, build_tap_message
 from app.filter import classify, unexpected_reason
 from app.http_stream import Exchange, ExchangeAssembler
 from app.reassembly import Connection, ConnectionTable
+from app.tls_stream import TLSDecryptionProcessor, TLSFailure
 from app.windows import ExchangeFinding
 
 log = logging.getLogger("frameprocessor.main")
@@ -141,6 +144,12 @@ class SegmentProcessor:
         self.table = ConnectionTable(retain=False)
         self.last_ts: float | None = None
         self.next_idle_sweep: float | None = None
+        # None = plain HTTP; otherwise every connection must be TLS.
+        self.keylog: KeyLog | None = (
+            KeyLog.from_path(config.FRAME_PROCESSOR_KEYLOG_PATH)
+            if config.FRAME_PROCESSOR_KEYLOG_PATH
+            else None
+        )
 
     def feed(self, seg: TcpSegment) -> Iterator[dict[str, Any]]:
         """Process one decoded TCP segment and yield completed tap messages.
@@ -156,13 +165,32 @@ class SegmentProcessor:
             conn = delivery.conn
             if conn.parser is None:
                 conn.parser = ExchangeAssembler()
+            if self.keylog is not None and conn.tls_processor is None:
+                conn.tls_processor = TLSDecryptionProcessor(self.keylog)
             if delivery.data:
+                if conn.tls_processor is None:
+                    tls_result = delivery.data
+                else:
+                    tls_result = conn.tls_processor.feed_data(delivery.data, delivery.from_client)
+                if isinstance(tls_result, bytes):
+                    plaintext = tls_result
+                else:
+                    plaintext = tls_result.partial_bytes
+
                 parse = (
                     conn.parser.feed_client
                     if delivery.from_client
                     else conn.parser.feed_server
                 )
-                yield from _messages(conn, parse(delivery.data, delivery.ts))
+                yield from _messages(conn, parse(plaintext, delivery.ts))
+
+                if isinstance(tls_result, TLSFailure):
+                    _report_exchange_finding(
+                        "tls-failure",
+                        f"{tls_result.type}: {tls_result.detail}",
+                        delivery.ts if delivery.ts is not None else seg.ts,
+                        f"{conn.responder[0]}:{conn.responder[1]}",
+                    )
                 if conn.parser.unparseable and not conn.parser.unparseable_reported:
                     # Bytes on this connection never parsed as HTTP at all.
                     # On a link whose only permitted TCP is inference, that is
@@ -304,6 +332,10 @@ def main() -> int:
         log.error("Unknown FRAME_PROCESSOR_MODE %r (want pcap|live)", config.FRAME_PROCESSOR_MODE)
         return 2
 
+    if config.FRAME_PROCESSOR_KEYLOG_PATH and not Path(config.FRAME_PROCESSOR_KEYLOG_PATH).is_file():
+        log.error("FRAME_PROCESSOR_KEYLOG_PATH %r is not a file", config.FRAME_PROCESSOR_KEYLOG_PATH)
+        return 2
+
     # decap is logged because a mismatch with the CNI's tunnel port is
     # otherwise indistinguishable from there being no traffic: the tap keeps
     # running and simply never tags anything.
@@ -312,7 +344,7 @@ def main() -> int:
         "decap=%s flow_workers=%s ring=%sx%s/%sB retire=%sms segment_queue=%s "
         "message_queue=%s fast_classify=%s emit_workers=%s emit_queue=%s "
         "account_all=%s whitelist_peer=%s iface_directions=%s windows=%ss ledger=%s "
-        "capture_host=%s tapped=%s",
+        "capture_host=%s tapped=%s keylog=%s",
         config.FRAME_PROCESSOR_VERSION,
         config.FRAME_PROCESSOR_MODE,
         ",".join(config.FRAME_PROCESSOR_IFACES) if config.FRAME_PROCESSOR_IFACES else "auto",
@@ -337,6 +369,7 @@ def main() -> int:
         config.FRAME_PROCESSOR_LEDGER_URL or "off (log only)",
         config.FRAME_PROCESSOR_CAPTURE_HOST,
         config.FRAME_PROCESSOR_TAPPED_HOSTNAME or "unset",
+        config.FRAME_PROCESSOR_KEYLOG_PATH or "unset (plain HTTP)",
     )
 
     emitter = EmitterPool()

@@ -202,6 +202,7 @@ class Connection:
     # lives and dies with the connection. Reassembly never looks inside it —
     # main.py owns what goes here, keeping this module pure TCP.
     parser: Any = None
+    tls_processor: Any = None
 
     def stream(self, sender: Endpoint) -> DirectionStream:
         try:
