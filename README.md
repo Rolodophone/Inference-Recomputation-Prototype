@@ -13,9 +13,11 @@
 > [`tls_stream.py`](frame-processor/app/tls_stream.py) and
 > [`decrypt.py`](frame-processor/app/decrypt.py).
 >
-> It is a work in progress. It supports AES-GCM cipher suites only, without
+> It supports AES-GCM cipher suites only, without
 > 0-RTT or KeyUpdate, and the key log is read once at startup, so it works for
 > replaying captures but not yet for live traffic.
+>
+> My full write-up on the project is available [here](https://docs.google.com/document/d/1JiTDxTiR6kCJBO4D7NqjiHEIW1EJ3enj9oHl6s9YWWk/edit?usp=sharing).
 
 A prototype stack for **asynchronous verification of LLM inference**. It taps
 inference traffic from a serving model (the *prover*), records every inference
